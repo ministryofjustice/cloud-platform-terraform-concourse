@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Find who created EKS clusters via the Concourse create-cluster pipeline.
+
+Cluster names are cp-DDMM-HHMM (UTC). Each name is matched to the
+create-cluster/trigger build that started at that minute; the build's
+last column is the user who triggered it.
+
+Usage: bin/cluster-owners [-t TARGET] [-j JOB]... [-c COUNT] cluster [cluster...]
+"""
+import argparse
+import re
+import subprocess
+import sys
+from datetime import datetime, timezone
+
+DEFAULT_JOBS = ["create-cluster/trigger", "custom-cluster/create"]
+
+
+def fetch_builds(target, job, count):
+    out = subprocess.run(
+        ["fly", "-t", target, "builds", "-j", job, "-c", str(count)],
+        capture_output=True, text=True,
+    )
+    if out.returncode != 0:
+        sys.exit(f"fly failed for {job}: {out.stderr.strip() or out.stdout.strip()}\n"
+                 f"Try: fly -t {target} login")
+    builds = []
+    for line in out.stdout.splitlines():
+        cols = line.split()
+        if len(cols) < 8 or cols[4] == "n/a":
+            continue
+        # id name status start end duration team [user]
+        try:
+            start = datetime.strptime(cols[3], "%Y-%m-%d@%H:%M:%S%z").astimezone(timezone.utc)
+        except ValueError:
+            continue
+        user = cols[7] if len(cols) > 7 else "unknown"
+        builds.append((start, job, cols[1], cols[2], user))
+    return builds
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("clusters", nargs="+")
+    p.add_argument("-t", "--target", default="manager")
+    p.add_argument("-j", "--job", action="append", help="job to search (repeatable)")
+    p.add_argument("-c", "--count", type=int, default=500)
+    args = p.parse_args()
+
+    builds = []
+    for job in args.job or DEFAULT_JOBS:
+        builds += fetch_builds(args.target, job, args.count)
+
+    print(f"{'CLUSTER':<14} {'BUILD':<30} {'STARTED (UTC)':<18} {'STATUS':<10} USER")
+    rc = 0
+    for cluster in args.clusters:
+        m = re.fullmatch(r"cp-(\d{2})(\d{2})-(\d{2})(\d{2})", cluster)
+        if not m:
+            print(f"{cluster:<14} invalid name (expected cp-DDMM-HHMM)")
+            rc = 1
+            continue
+        day, month, hour, minute = map(int, m.groups())
+        matches = [b for b in builds
+                   if (b[0].day, b[0].month, b[0].hour, b[0].minute) == (day, month, hour, minute)]
+        if not matches:
+            print(f"{cluster:<14} no matching build found")
+            rc = 1
+            continue
+        for start, job, name, status, user in sorted(matches, reverse=True):
+            print(f"{cluster:<14} {name:<30} {start:%Y-%m-%d %H:%M}    {status:<10} {user}")
+    sys.exit(rc)
+
+
+if __name__ == "__main__":
+    main()

@@ -10,10 +10,19 @@ As with the rest of the Cloud Platform components, this module is referenced in 
 
 Most of the variables passed into the module are sensitive (secrets), which are encrypted via git-crypt in [cloud-platform-infrastructure](https://github.com/ministryofjustice/cloud-platform-infrastructure).
 
+Set `vpn_source_ranges` to the VPN's public egress CIDRs before applying the
+manager workspace. The default empty list is a placeholder and prevents a
+manager apply until the ranges are supplied. Other workspaces are unaffected.
+The UI and `/api/v1/workers` (including its subpaths) are VPN-only. Other
+`/api` paths remain publicly accessible for integrations. The ingress controller
+must see the real client IP for the allowlist to work. In-cluster traffic
+bypasses this ingress restriction.
+
 ```hcl
 module "concourse" {
   source = "github.com/ministryofjustice/cloud-platform-terraform-concourse?ref=1.10.7"
 
+  vpn_source_ranges                                 = ["REPLACE_WITH_VPN_CIDR"]
   concourse_hostname                                = data.terraform_remote_state.cluster.outputs.cluster_domain_name
   github_auth_client_id                             = var.github_auth_client_id
   github_auth_client_secret                         = var.github_auth_client_secret
@@ -87,6 +96,8 @@ module "concourse" {
 | [helm_release.concourse](https://registry.terraform.io/providers/hashicorp/helm/latest/docs/resources/release) | resource |
 | [kubectl_manifest.reports_alerts](https://registry.terraform.io/providers/alekc/kubectl/2.1.3/docs/resources/manifest) | resource |
 | [kubectl_manifest.service_monitor](https://registry.terraform.io/providers/alekc/kubectl/2.1.3/docs/resources/manifest) | resource |
+| [kubernetes_ingress_v1.concourse_api](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/ingress_v1) | resource |
+| [kubernetes_ingress_v1.concourse_workers](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/ingress_v1) | resource |
 | [kubernetes_limit_range.concourse](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/limit_range) | resource |
 | [kubernetes_limit_range.concourse_main](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/limit_range) | resource |
 | [kubernetes_namespace.concourse](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/namespace) | resource |
@@ -185,6 +196,7 @@ module "concourse" {
 | <a name="input_teams_filter_api_key"></a> [teams\_filter\_api\_key](#input\_teams\_filter\_api\_key) | API key to authenticate data posts to https://github-teams-filter.apps.live.cloud-platform.service.justice.gov.uk/filter-teams | `any` | n/a | yes |
 | <a name="input_tf_provider_auth0_client_id"></a> [tf\_provider\_auth0\_client\_id](#input\_tf\_provider\_auth0\_client\_id) | Client ID (prod) for auth0, it is used by divergence pipelines | `any` | n/a | yes |
 | <a name="input_tf_provider_auth0_client_secret"></a> [tf\_provider\_auth0\_client\_secret](#input\_tf\_provider\_auth0\_client\_secret) | Client Secret (prod) for auth0, it is used by divergence pipelines | `any` | n/a | yes |
+| <a name="input_vpn_source_ranges"></a> [vpn\_source\_ranges](#input\_vpn\_source\_ranges) | Public VPN egress CIDR ranges allowed to access the Concourse UI and workers API in the manager workspace | `list(string)` | `[]` | no |
 
 ## Outputs
 

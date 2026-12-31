@@ -17,6 +17,17 @@ variable "how_out_of_date_are_we_github_token" {}
 variable "concourse_hostname" {}
 variable "authorized_keys_github_token" {}
 
+variable "vpn_source_ranges" {
+  description = "Public VPN egress CIDR ranges allowed to access the Concourse UI and workers API in the manager workspace"
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for cidr in var.vpn_source_ranges : can(cidrhost(cidr, 0))])
+    error_message = "Each VPN source range must be a valid CIDR."
+  }
+}
+
 variable "dockerhub_username" {
   description = "Dockerhub password - used to pull images and avoid hitting dockerhub API limits"
 }

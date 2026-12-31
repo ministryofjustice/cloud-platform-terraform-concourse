@@ -206,6 +206,7 @@ resource "helm_release" "concourse" {
     host_key_pub       = tls_private_key.host_key.public_key_openssh
     worker_key_pub     = tls_private_key.worker_key.public_key_openssh
     limit_active_tasks = var.limit_active_tasks
+    vpn_source_ranges  = terraform.workspace == local.live_workspace ? var.vpn_source_ranges : []
   })]
 
   set_sensitive = [
@@ -256,11 +257,89 @@ EOF
 
   depends_on = [
     kubernetes_secret.dockerhub_credentials,
-    kubernetes_secret.dockerhub_image_pull_secret
+    kubernetes_secret.dockerhub_image_pull_secret,
+    kubernetes_ingress_v1.concourse_api,
+    kubernetes_ingress_v1.concourse_workers
   ]
 
   lifecycle {
     ignore_changes = [keyring]
+  }
+}
+
+resource "kubernetes_ingress_v1" "concourse_api" {
+  count = terraform.workspace == local.live_workspace ? 1 : 0
+
+  metadata {
+    name      = "concourse-api"
+    namespace = kubernetes_namespace.concourse.id
+  }
+
+  spec {
+    ingress_class_name = "default"
+
+    rule {
+      host = format("%s.%s", "concourse", local.live_domain)
+
+      http {
+        path {
+          path      = "/api"
+          path_type = "Prefix"
+
+          backend {
+            service {
+              name = "concourse-web"
+              port {
+                number = 8080
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+resource "kubernetes_ingress_v1" "concourse_workers" {
+  count = terraform.workspace == local.live_workspace ? 1 : 0
+
+  metadata {
+    name      = "concourse-workers-vpn"
+    namespace = kubernetes_namespace.concourse.id
+    annotations = {
+      "nginx.ingress.kubernetes.io/whitelist-source-range" = join(",", var.vpn_source_ranges)
+    }
+  }
+
+  spec {
+    ingress_class_name = "default"
+
+    rule {
+      host = format("%s.%s", "concourse", local.live_domain)
+
+      http {
+        path {
+          path      = "/api/v1/workers"
+          path_type = "Prefix"
+
+          backend {
+            service {
+              name = "concourse-web"
+              port {
+                number = 8080
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = length(var.vpn_source_ranges) > 0
+      error_message = "Set vpn_source_ranges to the VPN's public egress CIDR ranges for the manager workspace."
+    }
   }
 }
 

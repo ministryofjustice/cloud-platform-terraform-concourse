@@ -149,6 +149,11 @@ web:
     ##
     enabled: true
 
+%{ if length(vpn_source_ranges) > 0 ~}
+    annotations:
+      nginx.ingress.kubernetes.io/whitelist-source-range: ${jsonencode(join(",", vpn_source_ranges))}
+
+%{ endif ~}
     ## Hostnames.
     ## Must be provided if Ingress is enabled.
     ## Example:

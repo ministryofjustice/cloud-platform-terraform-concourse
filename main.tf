@@ -35,6 +35,16 @@ resource "random_password" "basic_auth_password" {
   special = false
 }
 
+resource "random_password" "client_secret" {
+  length  = 32
+  special = false
+}
+
+resource "random_password" "tsa_client_secret" {
+  length  = 32
+  special = false
+}
+
 locals {
   basic_username = "secret${random_password.basic_auth_username.result}"
   basic_password = "secret${random_password.basic_auth_password.result}"
@@ -232,6 +242,22 @@ resource "helm_release" "concourse" {
     {
       name  = "secrets.sessionSigningKey"
       value = tls_private_key.session_signing_key.private_key_pem
+    },
+    {
+      name  = "secrets.clientId"
+      value = "concourse-web"
+    },
+    {
+      name  = "secrets.clientSecret"
+      value = random_password.client_secret.result
+    },
+    {
+      name  = "secrets.tsaClientId"
+      value = "concourse-worker"
+    },
+    {
+      name  = "secrets.tsaClientSecret"
+      value = random_password.tsa_client_secret.result
     },
     {
       name  = "concourse.web.auth.mainTeam.config"

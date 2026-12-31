@@ -1,4 +1,3 @@
-
 image: concourse/concourse
 imagePullSecrets:
   - dockerhub-image-pull-secret
@@ -15,7 +14,6 @@ imagePullSecrets:
 ##
 
 concourse:
-
   ## Configurations for the `web` component based on the possible flags configurable
   ## through the `concourse web` command.
   ##
@@ -29,9 +27,16 @@ concourse:
     ##
     externalUrl: https://${concourse_hostname}
 
+    clientConfig:
+      enabled: true
+
+    tsa:
+      clientConfig:
+        enabled: true
+
     configRBAC: |
-     owner:
-     - SetTeam
+      owner:
+      - SetTeam
 
     # Setting debug
     logLevel: info
@@ -76,8 +81,8 @@ concourse:
     ## Method by which a worker is selected during container placement.
     ## Possible values: volume-locality | random | fewest-build-containers | limit-active-tasks | limit-active-containers | limit-active-volumes
     containerPlacementStrategies:
-        - fewest-build-containers
-        - limit-active-tasks
+      - fewest-build-containers
+      - limit-active-tasks
 
     limitActiveTasks: ${limit_active_tasks}
 
@@ -140,7 +145,6 @@ web:
   # - name: main-team-roles
   #   mountPath: /concourse-roles
 
-
   ## Ingress configuration.
   ## Ref: https://kubernetes.io/docs/user-guide/ingress/
   ##
@@ -169,9 +173,8 @@ web:
     ##       - concourse.domain.com
     ##
     tls:
-    - hosts:
-      - ${concourse_hostname}
-
+      - hosts:
+          - ${concourse_hostname}
 
 ## Configuration values for Concourse Worker components.
 ## For more information regarding the characteristics of
@@ -179,7 +182,6 @@ web:
 ##
 
 worker:
-
   ## Number of replicas.
   ##
   replicas: 7
@@ -274,3 +276,11 @@ secrets:
   ##
   githubClientId:
   githubClientSecret:
+
+  ## Secrets for web interface login
+  clientId:
+  clientSecret:
+
+  ## Secrets for tsa login
+  tsaClientId:
+  tsaClientSecret:
